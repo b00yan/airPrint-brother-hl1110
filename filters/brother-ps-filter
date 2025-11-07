@@ -1,0 +1,27 @@
+#!/bin/bash
+# CUPS filter wrapper: PostScript -> PJL Strip -> Brother Driver
+# This filter strips PJL commands and then calls the Brother driver
+# Arguments: printer-name job-id user title copies options [file]
+
+PRINTER_NAME="$1"
+JOB_ID="$2"
+USER="$3"
+TITLE="$4"
+COPIES="$5"
+OPTIONS="$6"
+FILE="$7"
+
+# Create temporary file for stripped PostScript
+TEMP_FILE=$(mktemp /tmp/brother_ps.XXXXXX)
+trap "rm -f $TEMP_FILE" EXIT
+
+# Strip PJL commands
+if [ -n "$FILE" ] && [ -f "$FILE" ]; then
+    /usr/lib/cups/filter/pjl-strip < "$FILE" > "$TEMP_FILE"
+else
+    /usr/lib/cups/filter/pjl-strip > "$TEMP_FILE"
+fi
+
+# Call Brother driver with stripped PostScript
+/usr/lib/cups/filter/brother_lpdwrapper_HL1110 "$PRINTER_NAME" "$JOB_ID" "$USER" "$TITLE" "$COPIES" "$OPTIONS" "$TEMP_FILE"
+

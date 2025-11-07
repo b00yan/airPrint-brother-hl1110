@@ -1,0 +1,36 @@
+#!/bin/bash
+# Final PJL stripper - handles all variations of PJL commands
+# Works with both text and binary data
+
+if [ -n "$6" ] && [ -f "$6" ]; then
+    INPUT_FILE="$6"
+    USE_STDIN=false
+else
+    INPUT_FILE=$(mktemp /tmp/pjl_input.XXXXXX)
+    cat > "$INPUT_FILE"
+    USE_STDIN=true
+    trap "rm -f \$INPUT_FILE" EXIT
+fi
+
+# Method 1: Use sed with extended regex to remove all PJL variations
+# This handles: %-12345X, -12345X, @PJL commands
+sed -E \
+    -e '/^%-12345X/d' \
+    -e '/^-12345X/d' \
+    -e '/^@PJL/d' \
+    -e 's/%-12345X[^\n]*//g' \
+    -e 's/-12345X[^\n]*//g' \
+    -e 's/@PJL[^\n]*//g' \
+    "$INPUT_FILE" | \
+# Method 2: Use grep to filter out any remaining PJL lines
+grep -vE '^-12345X|^%-12345X|^@PJL|%-12345X|@PJL' | \
+# Method 3: Use tr and sed to handle binary escape sequences
+tr -d '\033' | \
+sed 's/%-12345X//g' | \
+sed 's/-12345X//g' | \
+sed '/^@PJL/d'
+
+if [ $USE_STDIN = true ]; then
+    rm -f "$INPUT_FILE"
+fi
+exit 0

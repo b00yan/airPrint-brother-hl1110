@@ -1,0 +1,40 @@
+#!/bin/bash
+# PDF to PostScript converter using Ghostscript - fixed version
+# Use ps2write but ensure Level 2 compatible output
+
+if [ -n "$6" ] && [ -f "$6" ]; then
+    INPUT_FILE="$6"
+    USE_STDIN=false
+else
+    INPUT_FILE=$(mktemp /tmp/pdf_input_gs.XXXXXX)
+    cat > "$INPUT_FILE"
+    USE_STDIN=true
+    trap "rm -f \$INPUT_FILE" EXIT
+fi
+
+# Check if input is PDF
+if file "$INPUT_FILE" | grep -qi "PDF"; then
+    # Use ps2write with compatibility settings for Level 2
+    # Note: ps2write outputs Level 3, but we'll strip problematic commands in pjl-strip
+    gs -dNOPAUSE -dBATCH -q \
+       -sDEVICE=ps2write \
+       -dCompatibilityLevel=1.4 \
+       -sOutputFile=- \
+       -dColorConversionStrategy=/Gray \
+       -dProcessColorModel=/DeviceGray \
+       "$INPUT_FILE" 2>&1 | \
+    # Strip Level 3 specific commands that cause issues
+    sed -e '/^eTrailer/d' -e '/^eEndPage/d' -e '/^eBeginPage/d'
+    EXIT_CODE=${PIPESTATUS[0]}
+    if [ $USE_STDIN = true ]; then
+        rm -f "$INPUT_FILE"
+    fi
+    exit $EXIT_CODE
+else
+    # Not a PDF, pass through
+    cat "$INPUT_FILE"
+    if [ $USE_STDIN = true ]; then
+        rm -f "$INPUT_FILE"
+    fi
+    exit 0
+fi
